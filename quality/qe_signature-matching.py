@@ -200,7 +200,7 @@ def main(args):
     if args.skip_head and len(args.branches + args.tags) >= 1:
         comparison_plot_df = comparison_plot_df.filter(pl.col("version") != "HEAD")
 
-    sns.lineplot(comparison_plot_df, x="decade", y=args.plot_metric, hue="version")
+    sns.lineplot(comparison_plot_df.to_pandas(), x="decade", y=args.plot_metric, hue="version")
     plt.ylim(0.0, 1.0)
     plt.savefig(f"quality/estimates/signature-matching/{args.plot_metric}.png")
     if args.start is not None:

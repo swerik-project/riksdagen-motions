@@ -192,9 +192,9 @@ def main(args):
     comparison = comparison.with_columns(((pl.col("parliament_year").cast(pl.Int64) // 10) * 10).alias("decade"))
     comparison = comparison.with_columns(pl.col("version").fill_null("HEAD"))
 
+    comparison = comparison.drop("parliament_year", "motion_path")
     comparison = comparison.group_by("decade", "version").mean().sort("version", "decade")
     comparison = comparison.with_columns((pl.col("f1")/(1.0 - pl.col("no_match"))).alias("f1_no_misses"))
-    comparison = comparison.drop("parliament_year", "motion_path")
 
     comparison_plot_df = comparison
     if args.skip_head and len(args.branches + args.tags) >= 1:

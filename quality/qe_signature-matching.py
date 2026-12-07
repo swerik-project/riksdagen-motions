@@ -196,15 +196,19 @@ def main(args):
     comparison = comparison.with_columns((pl.col("f1")/(1.0 - pl.col("no_match"))).alias("f1_no_misses"))
     comparison = comparison.drop("parliament_year", "motion_path")
 
-    sns.lineplot(comparison, x="decade", y=args.plot_metric, hue="version")
+    comparison_plot_df = comparison
+    if args.skip_head and len(args.branches + args.tags) >= 1:
+        comparison_plot_df = comparison_plot_df.filter(pl.col("version") != "HEAD")
+
+    sns.lineplot(comparison_plot_df, x="decade", y=args.plot_metric, hue="version")
     plt.ylim(0.0, 1.0)
-    plt.savefig("quality/estimates/signature-matching/exact_match.png")
+    plt.savefig(f"quality/estimates/signature-matching/{args.plot_metric}.png")
     if args.start is not None:
         comparison = comparison.filter(pl.col("decade") >= args.start)
     if args.end is not None:
         comparison = comparison.filter(pl.col("decade") <= args.end)
 
-    comparison.write_csv("qe-signature-matching.csv")
+    comparison.write_csv("quality/estimates/signature-matching.csv")
     for version in ["HEAD"] + args.branches + args.tags:
         comparison_v = comparison.filter(pl.col("version") == version).drop("version")
         avg_exact_match = comparison_v["exact_match"].mean()
@@ -224,6 +228,7 @@ if __name__ == "__main__":
     argparser = argparse.ArgumentParser(description=__doc__)
     argparser.add_argument("--start", "-s", type=int, default=None)
     argparser.add_argument("--end", "-e", type=int, default=None)
+    argparser.add_argument("--skip_head", type=bool)
     argparser.add_argument("--plot_metric", type=str, default="exact_match", choices=["exact_match", "f1"])
     argparser.add_argument("--tags", type=str, nargs="+", default=[], help="Specific git tags that should be included in the quality estimation")
     argparser.add_argument("--branches", type=str, nargs="+", default=[], help="git branches that should be included in the quality estimation")

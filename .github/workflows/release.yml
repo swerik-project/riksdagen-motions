@@ -49,9 +49,11 @@ jobs:
 
     - name: Signature quality estimation
       run: |
+        git fetch --tags
         git tag > releases.txt
-        cat releases.txt | grep --invert-match "v0" > stable-releases.txt
+        cat releases.txt | grep --invert-match "v0" | grep --invert-match "rc" > stable-releases.txt
         STABLE_RELEASES=$(cat stable-releases.txt)
+        cat stable-releases.txt
         python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric f1 --skip_head True
         python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric exact_match --skip_head True
 

@@ -82,7 +82,7 @@ class SignatureWhoIntegrityTests(unittest.TestCase):
                             if iort in all_locations and iort not in location_dict.get(person_id, {}):
                                 failures += 1
                                 msg = f"In {path}, person: {person_id} has inconsistent i-ort: {iort}"
-                                msg += f" (not included in {location_dict[person_id]})"
+                                msg += f" (not included in {location_dict.get(person_id)})"
                                 LOGGER.error(msg)
                             
         self.assertLessEqual(

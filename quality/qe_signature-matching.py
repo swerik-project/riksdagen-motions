@@ -30,9 +30,9 @@ SWERIK_ID_RE = re.compile(r"^i-[A-Za-z0-9]+$")
 
 
 def split_refs(value):
-    if value is None or pd.isna(value):
+    if value is None:
         return []
-    return [ref.strip() for ref in str(value).replace(";", " ").split() if ref.strip()]
+    return value.replace(";", " ").split()
 
 
 def precision_recall_f1_jaccard(tp, fp, fn):
@@ -58,7 +58,11 @@ def motion_path(motion):
 
 def parliament_year(path):
     metadata = infer_metadata(path)
-    return str(metadata.get("sitting") or metadata.get("year") or "")
+    sitting = metadata.get("sitting")
+    year = sitting if sitting is not None else metadata["year"]
+    if year is None:
+        raise ValueError(f"Could not infer a parliament year from {path}")
+    return str(year)
 
 
 def default_person_data():
@@ -72,10 +76,16 @@ def default_person_data():
 
 
 def person_tables(person_data):
-    persons = set(pd.read_csv(person_data / "person.csv", dtype=str)["person_id"].dropna())
-    names = pd.read_csv(person_data / "name.csv", dtype=str).fillna("")
-    primary = names[names["primary_name"].str.casefold().eq("true")]
-    return persons, primary.drop_duplicates("person_id").set_index("person_id")["name"].to_dict()
+    persons = pl.read_csv(person_data / "person.csv", columns=["person_id"])
+    names = pl.read_csv(
+        person_data / "name.csv",
+        columns=["person_id", "name", "primary_name"],
+        schema_overrides={"primary_name": pl.Boolean},
+    )
+    primary = names.filter(pl.col("primary_name")).unique(
+        subset="person_id", keep="first", maintain_order=True,
+    )
+    return set(persons["person_id"]), dict(primary.select("person_id", "name").iter_rows())
 
 def parse_refs(refs):
     ids, bad, unknown = set(), set(), 0
@@ -171,7 +181,7 @@ def main(args):
     person_data = default_person_data()
     estimate_path.mkdir(parents=True, exist_ok=True)
 
-    sample = pd.read_csv(sample_path, dtype=str).fillna("")
+    sample = pl.read_csv(sample_path)
     person_ids, primary_names = person_tables(person_data)
     comparison = comparison_rows(sample, branches=args.branches, tags=args.tags)
     if len(args.branches + args.tags) >= 1:

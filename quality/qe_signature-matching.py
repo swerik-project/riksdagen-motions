@@ -108,11 +108,8 @@ def xml_signees(path):
             metadata_non_swerik_values=set(),
             signature_item_count=0,
             xml_read_error="")
-    try:
-        root, ns = parse_tei(str(path))
-    except Exception as err:
-        out["xml_read_error"] = repr(err)
-        return out
+
+    root, ns = parse_tei(str(path))
 
     tei, body_refs, metadata_refs = ns["tei_ns"], [], []
     out["body_ids"] = []
@@ -141,7 +138,7 @@ def comparison_rows(sample, branches=[], tags=[]):
 
     versions = ["HEAD"] + branches + tags
     for version in versions:
-        for csv_row, row in tqdm.tqdm(sample.iterrows()):
+        for row in tqdm.tqdm(sample.to_dicts()):
             path = motion_path(row["motion"])
             if version != "HEAD":
                 command = ["git", "restore", "--source", version, path]

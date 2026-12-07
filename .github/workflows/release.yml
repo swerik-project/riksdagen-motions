@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python-version: [3.8]
+        python-version: [3.13]
 
     steps:
     - uses: actions/checkout@v4
@@ -25,7 +25,7 @@ jobs:
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install pyriksdagen
+        pip install pyriksdagen pandas
 
     - name: dump stuff
       run: |
@@ -38,6 +38,14 @@ jobs:
     - name: Zip corpus
       run: |
         zip -r motions.zip data
+
+    - name: Signature quality estimation
+      run: |
+        git tag > releases.txt
+        cat releases.txt | grep --invert-match "v0" > stable-releases.txt
+        STABLE_RELEASES=$(cat stable-releases.txt)
+        python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric f1 --skip_head True
+        python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric exact_match --skip_head True
 
     - name: zip quality estimates
       run: zip -r quality.zip quality/estimates

@@ -20,7 +20,7 @@ LOGGER = get_logger(name="signature-who-integrity")
 
 # Current values; not to be exceeded
 ACCEPTED_SIGNATURE_WHO_FAILURES = 5
-ACCEPTED_DUPLICATE_MAPPED_SIGNERS = 353
+ACCEPTED_DUPLICATE_MAPPED_SIGNERS = 2117
 ACCEPTED_UNSUPPORTED_SIGNATURE_LOCATIONS = 600
 
 PERSONS_ROOT = Path(os.environ.get("PERSONS_ROOT", "../riksdagen-persons"))

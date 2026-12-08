@@ -21,7 +21,7 @@ LOGGER = get_logger(name="signature-who-integrity")
 # Current values; not to be exceeded
 ACCEPTED_SIGNATURE_WHO_FAILURES = 5
 ACCEPTED_DUPLICATE_MAPPED_SIGNERS = 353
-ACCEPTED_UNSUPPORTED_SIGNATURE_LOCATIONS = 739
+ACCEPTED_UNSUPPORTED_SIGNATURE_LOCATIONS = 600
 
 PERSONS_ROOT = Path(os.environ.get("PERSONS_ROOT", "../riksdagen-persons"))
 
@@ -68,23 +68,43 @@ class SignatureWhoIntegrityTests(unittest.TestCase):
             location_dict[person_id] = location_dict.get(person_id, set()).union({location})
             all_locations.add(location)
 
-        location_expression = re.compile(r"(i|från|fran) ([A-ZÅÄÖ][a-zåöä]{2,15})")
+        location_expression = re.compile(r"i ([A-ZÅÄÖ][a-zåöä]{2,18})")
         failures = 0
-        for path in tqdm.tqdm(list(corpus_iterator("motions", corpus_root="data"))):
+
+        # Skip 2000 -> due to generally missing most i-orts
+        for path in tqdm.tqdm(list(corpus_iterator("motions", start=1867, end=1999, corpus_root="data"))):
             root, ns = parse_tei(path)
             for signatureBlock in root.findall(f".//{TEI_NS}signatureBlock"):
+                person_ids = set()
+                locations = set()
+                no_of_signatures = 0
                 for item in signatureBlock.findall(f".//{TEI_NS}item"):
                     person_id = item.get("who", "unknown")
-                    if item.get("type") == "signature" and person_id != "unknown":
-                        m = location_expression.search(" ".join(item.text.split()))
-                        if m is not None:
-                            iort = m.group(2)
-                            if iort in all_locations and iort not in location_dict.get(person_id, {}):
-                                failures += 1
-                                msg = f"In {path}, person: {person_id} has inconsistent i-ort: {iort}"
-                                msg += f" (not included in {location_dict.get(person_id)})"
-                                LOGGER.error(msg)
-                            
+                    if person_id != "unknown":
+                        person_ids.add(person_id)
+
+                    m = location_expression.search(" ".join(item.text.split()))
+                    if m is not None:
+                        iort = m.group(1)
+                        if iort in all_locations:
+                            locations.add(iort)
+
+                    m = location_expression.match(" ".join(item.text.split()).replace(".", ""))
+                    if m is None:
+                        if item.get("type") == "signature":
+                            no_of_signatures += 1
+
+                db_locations = set()
+                for person_id in person_ids:
+                    db_locations = db_locations.union(location_dict.get(person_id, {}))
+
+                setdiff = locations - db_locations
+                # Only raise error if it seems that all signatures are mapped
+                if len(setdiff) >= 1 and len(person_ids) >= 1 and len(person_ids) >= no_of_signatures:
+                    msg = f"In {path}, signature block with people {person_ids} inconsistent i-ort(s): {locations - db_locations}"
+                    LOGGER.error(msg)
+                    failures += len(setdiff)
+            
         self.assertLessEqual(
             failures,
             ACCEPTED_UNSUPPORTED_SIGNATURE_LOCATIONS,

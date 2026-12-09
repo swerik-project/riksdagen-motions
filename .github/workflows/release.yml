@@ -11,6 +11,9 @@ jobs:
       matrix:
         python-version: [3.13]
 
+    env:
+      METADATA_PATH: riksdagen-persons/data
+
     steps:
     - uses: actions/checkout@v4
       with:
@@ -26,7 +29,7 @@ jobs:
       run: |
         python -m pip install --upgrade pip
         pip install pyriksdagen
-        pip install pandas sqlalchemy pyarrow
+        pip install pandas sqlalchemy pyarrow scikit-learn seaborn matplotlib tqdm
 
     - name: dump stuff
       run: |
@@ -39,6 +42,20 @@ jobs:
     - name: Zip corpus
       run: |
         zip -r motions.zip data
+
+    - name: Clone persons repo
+      run: |
+        git clone https://github.com/swerik-project/riksdagen-persons.git
+
+    - name: Signature quality estimation
+      run: |
+        git fetch --tags
+        git tag > releases.txt
+        cat releases.txt | grep --invert-match "v0" | grep --invert-match "rc" > stable-releases.txt
+        STABLE_RELEASES=$(cat stable-releases.txt)
+        cat stable-releases.txt
+        python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric f1 --skip_head True
+        python quality/qe_signature-matching.py --tags $STABLE_RELEASES --plot_metric exact_match --skip_head True
 
     - name: zip quality estimates
       run: zip -r quality.zip quality/estimates
